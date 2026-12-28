@@ -68,7 +68,9 @@ function controles(){const f=doble&&pag>1&&existe(pag+1)?`Páginas ${pag} y ${pa
  $('h-pag').textContent=`${f} de ${rev.paginas}`;$('h-ant').disabled=pag<=1;$('h-sig').disabled=pag>=rev.paginas;
  $('h-art').textContent=a?a.title:pag>=rev.paginas?'Fin del número':pag===1?'Portada':'Contenido del número';$('h-aant').disabled=pag<=1;$('h-asig').disabled=pag>=rev.paginas||actual()===rev.arts.length-1;$('h-leer').disabled=!a;
  [...$('h-lista').querySelectorAll('[data-p]')].forEach(b=>a&&+b.dataset.p===a.p?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'))}
-function asentar(){for(const c of document.querySelectorAll('.hoja:not([hidden]) .cont'))for(let n=+c.style.getPropertyValue('--k');n>1.1&&c.scrollHeight>c.clientHeight+1;)c.style.setProperty('--k',n-=.07);ultimas[rev.id]=pag;try{localStorage.setItem('haal-hojear',JSON.stringify(ultimas))}catch{}
+function contar(){if(!rev)return;const v=[izquierda(pag),derecha(pag)].filter(p=>p&&existe(p)),A=rev.arts.filter(x=>v.some(p=>p>=x.p&&p<x.p+x.np));
+ Contador.ver(['n'+rev.id,...A.map(x=>'a'+x.id)],[...(v.includes(rev.paginas)?['n'+rev.id]:[]),...A.filter(x=>v.includes(x.p+x.np-1)).map(x=>'a'+x.id)])}
+function asentar(){contar();for(const c of document.querySelectorAll('.hoja:not([hidden]) .cont'))for(let n=+c.style.getPropertyValue('--k');n>1.1&&c.scrollHeight>c.clientHeight+1;)c.style.setProperty('--k',n-=.07);ultimas[rev.id]=pag;try{localStorage.setItem('haal-hojear',JSON.stringify(ultimas))}catch{}
  const h=`#hojear-${rev.id}-p${pag}`;if(location.hash!==h)try{history.replaceState(null,'',h)}catch{}
  for(const p of[pag-2,pag+2,pag+4]){const q=existe(p)&&rev.P[p-1];if(q&&q.k==='pdf')traer(q.a.id)}}
 function mostrar(p){cancelAnimationFrame(cuadro);giro=null;pag=inicioDe(Math.max(1,Math.min(rev.paginas,p)));px=0;py=1e6;pintar();asentar()}
