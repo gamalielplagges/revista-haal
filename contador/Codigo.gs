@@ -4,7 +4,7 @@
    2. Implementar > Nueva implementación > Aplicación web. Ejecutar como: Yo. Acceso: Cualquier usuario.
    Claves de la planilla: n20 es el número 20 de haal.cl y a282 es el artículo 282. */
 
-const TITULOS = ['Fecha', 'Texto', 'Lecturas', 'Lectores nuevos', 'Leídas hasta el final'];
+const TITULOS = ['Fecha', 'Texto', 'Lecturas', 'Lectores nuevos', 'Leídas hasta el final', 'Aperturas'];
 const MAX_FILAS_DIA = 500;
 
 function instalar() {
@@ -35,10 +35,10 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
 }
 
-// eventos: [{texto: 'n20' o 'a282', tipo: 'lectura' o 'final', nuevo: true si ese equipo no lo había abierto antes}]
+// eventos: [{texto: 'n20' o 'a282', tipo: 'apertura', 'lectura' o 'final', nuevo: true si ese equipo no lo había abierto antes}]
 function contar_(eventos) {
   const bien = Array.isArray(eventos) && eventos.length > 0 && eventos.length <= 4 &&
-    eventos.every(v => v && /^(n\d{1,3}|a\d{1,5})$/.test(v.texto) && (v.tipo === 'lectura' || v.tipo === 'final'));
+    eventos.every(v => v && /^(n\d{1,3}|a\d{1,5})$/.test(v.texto) && ['apertura', 'lectura', 'final'].includes(v.tipo));
   if (!bien) return {ok: false, error: 'pedido'};
   const candado = LockService.getScriptLock();
   candado.waitLock(15000);
@@ -47,19 +47,19 @@ function contar_(eventos) {
     const hoy = Utilities.formatDate(new Date(), 'America/Santiago', 'yyyy-MM-dd');
     // las filas de hoy están siempre al final: basta con leer las últimas
     const ultima = hoja.getLastRow(), desde = Math.max(2, ultima - MAX_FILAS_DIA + 1);
-    const filas = ultima < 2 ? [] : hoja.getRange(desde, 1, ultima - desde + 1, 5).getValues();
+    const filas = ultima < 2 ? [] : hoja.getRange(desde, 1, ultima - desde + 1, 6).getValues();
     const deHoy = {};
-    filas.forEach((f, i) => { if (dia_(f[0], libro) === hoy) deHoy[f[1]] = {fila: desde + i, v: [Number(f[2]), Number(f[3]), Number(f[4])]}; });
+    filas.forEach((f, i) => { if (dia_(f[0], libro) === hoy) deHoy[f[1]] = {fila: desde + i, v: [Number(f[2]), Number(f[3]), Number(f[4]), Number(f[5])]}; });
     let n = Object.keys(deHoy).length, fin = ultima;
     for (const {texto, tipo, nuevo} of eventos) {
       let x = deHoy[texto];
       if (!x) {
         if (n >= MAX_FILAS_DIA) return {ok: false, error: 'lleno'};
-        n++; x = deHoy[texto] = {fila: ++fin, v: [0, 0, 0]};
-        hoja.appendRow([hoy, texto, 0, 0, 0]);
+        n++; x = deHoy[texto] = {fila: ++fin, v: [0, 0, 0, 0]};
+        hoja.appendRow([hoy, texto, 0, 0, 0, 0]);
       }
-      if (tipo === 'final') x.v[2]++; else { x.v[0]++; if (nuevo === true) x.v[1]++; }
-      hoja.getRange(x.fila, 3, 1, 3).setValues([x.v]);
+      if (tipo === 'apertura') x.v[3]++; else if (tipo === 'final') x.v[2]++; else { x.v[0]++; if (nuevo === true) x.v[1]++; }
+      hoja.getRange(x.fila, 3, 1, 4).setValues([x.v]);
     }
     SpreadsheetApp.flush();
     return {ok: true};
@@ -78,9 +78,9 @@ function ver_(clave) {
   }
   const totales = {}, dias = {};
   for (const f of libro.getSheetByName('Lecturas').getDataRange().getValues().slice(1)) {
-    const t = totales[f[1]] = totales[f[1]] || [0, 0, 0], d = dia_(f[0], libro);
-    t[0] += Number(f[2]); t[1] += Number(f[3]); t[2] += Number(f[4]);
-    if (String(f[1])[0] === 'n') dias[d] = (dias[d] || 0) + Number(f[2]);
+    const t = totales[f[1]] = totales[f[1]] || [0, 0, 0, 0], d = dia_(f[0], libro);
+    t[0] += Number(f[2]); t[1] += Number(f[3]); t[2] += Number(f[4]); t[3] += Number(f[5] || 0);
+    if (String(f[1])[0] === 'n') dias[d] = (dias[d] || 0) + Number(f[5] || 0);
   }
   return {ok: true, totales, dias};
 }

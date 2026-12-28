@@ -9,4 +9,6 @@
 
 Las lecturas se ven en la app, agregando `#lecturas` a su dirección. La clave no va en este repositorio.
 
+Una apertura es cada vez que alguien abre un número para hojearlo o leerlo. El último número, que ya aparece en la portada de la app, suma cuando se pasa la primera página.
+
 Una lectura es un texto abierto al menos 10 segundos, contada una vez al día por equipo. Leer un artículo también suma una lectura a su número. Sin conexión no se cuenta.
