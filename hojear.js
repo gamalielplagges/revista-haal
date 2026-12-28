@@ -18,9 +18,13 @@ function svg(d){let o=`<svg viewBox="0 0 ${d.w} ${d.h}" preserveAspectRatio="xMi
  if(d.i)return o+`<image width="${d.w}" height="${d.h}" href="${esc(d.i)}"/></svg>`;
  for(const g of d.g||[])o+=`<image x="${+g[0]}" y="${+g[1]}" width="${+g[2]}" height="${+g[3]}" preserveAspectRatio="none" href="${esc(g[4])}"/>`;
  for(const r of d.r)o+=`<rect x="${+r[0]}" y="${+r[1]}" width="${+r[2]}" height="${+r[3]}" fill="#222"/>`;
- for(const[x,y,w,s,e,raw]of d.t){const t=raw.replace(/\s+/g,' '),b=e&1,i=e&2;ctx.font=`${i?'italic ':''}${b?700:400} ${s*10}px "Libertinus Serif",Georgia,serif`;
-  const nat=ctx.measureText(t).width/10,n=(t.trim().match(/ /g)||[]).length+(t[0]===' '?1:0),ws=n?(w-nat)/n:0;
-  o+=`<text x="${+x}" y="${+y}" font-size="${+s}"${b?' font-weight="700"':''}${i?' font-style="italic"':''}${n&&ws>-s*.2&&ws<s*2?` word-spacing="${ws.toFixed(2)}"`:t.length>1?` textLength="${+w}" lengthAdjust="spacingAndGlyphs"`:''}>${esc(t)}</text>`}
+ for(const[x,y,w,s,e,raw]of d.t){let t=raw.replace(/\s+/g,' ');const b=e&1,i=e&2;ctx.font=`${i?'italic ':''}${b?700:400} ${s*10}px "Libertinus Serif",Georgia,serif`;
+  let nat,ws;const medir=n=>{nat=ctx.measureText(t).width/10;ws=n?(w-nat)/n:0;return n&&ws>-s*.2&&ws<s*(s>30?2.6:2)},huecos=()=>(t.trim().match(/ /g)||[]).length+(t[0]===' '?1:0);
+  let cabe=medir(huecos());
+  // Números de página y columnas de tablas: el PDF los ubica con muchos espacios seguidos, que hay que respetar
+  if(!cabe&&w>nat&&/\s{2}/.test(raw)){t=raw.replace(/\s/g,' ').trimEnd();cabe=medir(t.split(' ').length-1)}
+  // El ancho del PDF puede incluir espacios finales: solo se ajusta la letra si la diferencia es chica
+  o+=`<text x="${+x}" y="${+y}" font-size="${+s}"${b?' font-weight="700"':''}${i?' font-style="italic"':''}${cabe?` word-spacing="${ws.toFixed(2)}"`:t.length>1&&w<nat*1.25?` textLength="${+w}" lengthAdjust="spacingAndGlyphs"`:''}>${esc(t)}</text>`}
  return o+'</svg>'}
 function html(q){
  if(q.k==='tapa')return`<div class="tapa" style="background:${esc(rev.band)}"><img src="pages/cover-${esc(rev.id)}.webp" alt="Portada"></div>`;
