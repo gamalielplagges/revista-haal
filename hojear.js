@@ -5,8 +5,8 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const quieto=matchMedia('(prefers-reduced-motion:reduce)'),PW=918,PH=1188,PROP=PH/PW,mesa=$('mesa');
 let rev=null,lista=[],pag=1,z=1,px=0,py=0,W=0,H=0,ancho=0,alto=0,doble=false,giro=null,cuadro=0;
 const datos=new Map(),pend=new Set();
-// casa: el último número se hojea dentro de la portada de la app, con la misma mesa
-let casa=false,pagCasa=1;
+// casa: el número elegido se hojea dentro de la portada de la app, con la misma mesa
+let casa=false;const pags={};
 let ultimas={};try{ultimas=JSON.parse(localStorage.getItem('haal-hojear'))||{}}catch{}
 
 /* ---------- Páginas: portada, créditos, contenido, textos y contraportada ---------- */
@@ -116,16 +116,16 @@ function abrir(i,p){rev=armar(i);datos.clear();if(!casa){$('hojear').hidden=fals
  $('h-lista').innerHTML=rev.arts.map(a=>(a.section!==s?`<h3>${esc(s=a.section)}</h3>`:'')+`<button data-p="${a.p}"><span>${esc(a.title)}<i>${esc(a.authors)}</i></span><b>${a.p}</b></button>`).join('');
  $('h-otros').innerHTML=lista.map(x=>`<button data-n="${esc(x.id)}"${x.id===i.id?' aria-current="true"':''}><img src="data/${esc(x.cover)}" alt=""><b>${esc(x.vol)}, ${esc(x.num)}</b><span>${esc(x.date)}</span></button>`).join('');
  panel(false);pag=p||ultimas[i.id]||1;if(!existe(pag))pag=1;medir();asentar();if(!casa)mesa.focus({preventScroll:true})}
-function enCasa(L){lista=L;const i=L[0],u=ultimas[i.id]||1;cerrar();casa=true;$('e-mesa').append(mesa);$('e-num').textContent=`${i.vol}, ${i.num}, ${i.date}`;$('e-dos').textContent=i.title||'';$('e-ind').dataset.issue=i.id;
- abrir(i,pagCasa);$('e-seguir').hidden=pag>1||u<2;$('e-seguir').textContent='Seguir en la página '+u;$('e-seguir').onclick=()=>{$('e-seguir').hidden=true;volar(u,1)}}
+function enCasa(L,id){lista=L;const i=L.find(x=>x.id===id)||L[0],u=ultimas[i.id]||1;cerrar();casa=true;$('e-mesa').append(mesa);$('e-tit').textContent=i===L[0]?'Último número':`${i.vol}, ${i.num}`;$('e-num').textContent=i===L[0]?`${i.vol}, ${i.num}, ${i.date}`:i.date;$('e-dos').textContent=i.title||'';$('e-ind').dataset.issue=i.id;
+ abrir(i,pags[i.id]||1);$('e-seguir').hidden=pag>1||u<2;$('e-seguir').textContent='Seguir en la página '+u;$('e-seguir').onclick=()=>{$('e-seguir').hidden=true;volar(u,1)}}
 function completa(){terminar();Hojear.salida='';location.hash=`hojear-${rev.id}-p${pag}`}
-function cerrar(){if(!rev)return;if(rev.id===lista[0].id)pagCasa=pag;if(casa){casa=false;$('hojear').insertBefore(mesa,$('hojear').querySelector('.hp'))}else Hojear.ir=rev.id===lista[0].id?'hoy':'num-'+rev.id;// al salir se vuelve a ese número en la portada
+function cerrar(){if(!rev)return;pags[rev.id]=pag;if(casa){casa=false;$('hojear').insertBefore(mesa,$('hojear').querySelector('.hp'))}else Hojear.ir='hoy';// al salir se vuelve a ese número en la portada
  cancelAnimationFrame(cuadro);clearTimeout(espera);giro=null;rev=null;dedos.clear();$('hojear').hidden=true;document.documentElement.style.overflow=''}
 $('h-panel').onclick=e=>{const b=e.target.closest('[data-p],[data-n]');if(!b)return;terminar();if(b.dataset.p){panel(false);const p=inicioDe(+b.dataset.p);volar(p,p>pag?1:-1)}else{Hojear.salida='';location.hash='hojear-'+b.dataset.n;panel(false)}};
 $('h-cont').onclick=conmutar('cont');$('h-nums').onclick=conmutar('nums');$('h-cerrar').onclick=()=>panel(false);
 $('h-ant').onclick=()=>pasar(-1);$('h-sig').onclick=()=>pasar(1);$('h-aant').onclick=()=>articulo(-1);$('h-asig').onclick=()=>articulo(1);$('h-zoom').onclick=()=>alternar(W*.1,0);
 $('e-ant').onclick=()=>pasar(-1);$('e-sig').onclick=()=>pasar(1);$('e-full').onclick=completa;
-$('h-salir').onclick=()=>{terminar();location.hash=Hojear.salida||'numeros'};$('h-leer').onclick=()=>{terminar();const a=rev.arts[actual()];if(a){Hojear.vuelta=`hojear-${rev.id}-p${pag}`;location.hash='art-'+a.id}};
+$('h-salir').onclick=()=>{terminar();location.hash=Hojear.salida||'numero-'+rev.id};$('h-leer').onclick=()=>{terminar();const a=rev.arts[actual()];if(a){Hojear.vuelta=`hojear-${rev.id}-p${pag}`;location.hash='art-'+a.id}};
 addEventListener('keydown',e=>{if(!rev||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;if(casa&&(document.activeElement!==mesa||!/^Arrow(Left|Right)$/.test(k)))return;if(k==='Escape'){if(!$('h-panel').hidden)panel(false);else if(z>1)acercar(1,0,0);else $('h-salir').click();return}
  const y={ArrowDown:-80,ArrowUp:80}[k];if(k==='ArrowRight'||k==='PageDown')pasar(1);else if(k==='ArrowLeft'||k==='PageUp')pasar(-1);else if(k==='Home')mostrar(1);else if(k==='End')mostrar(rev.paginas);else if(k==='+')acercar(z*1.25,W/2,H/2);else if(k==='-')acercar(z/1.25,W/2,H/2);else if(y&&z>1){py+=y;pintar()}else return;e.preventDefault()});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(medir,100)});
