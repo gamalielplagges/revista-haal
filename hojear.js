@@ -5,6 +5,8 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const quieto=matchMedia('(prefers-reduced-motion:reduce)'),PW=918,PH=1188,PROP=PH/PW,mesa=$('mesa');
 let rev=null,lista=[],pag=1,z=1,px=0,py=0,W=0,H=0,ancho=0,alto=0,doble=false,giro=null,cuadro=0;
 const datos=new Map(),pend=new Set();
+// casa: el último número se hojea dentro de la portada de la app, con la misma mesa
+let casa=false,pagCasa=1;
 let ultimas={};try{ultimas=JSON.parse(localStorage.getItem('haal-hojear'))||{}}catch{}
 
 /* ---------- Páginas: portada, créditos, contenido, textos y contraportada ---------- */
@@ -65,13 +67,13 @@ function doblar(w,h,lomo,frente,dorso,borde,sombra){const cy=giro.base*h,oy=h-cy
 // Texto que se está viendo (en doble página, el que empieza en cualquiera de las dos)
 const actual=()=>rev.arts.findLastIndex(a=>a.p<=Math.min(rev.paginas-1,doble&&pag>1?pag+1:pag));
 function controles(){const f=doble&&pag>1&&existe(pag+1)?`Páginas ${pag} y ${pag+1}`:`Página ${pag}`,n=pag>=rev.paginas?-1:actual(),a=rev.arts[n];
- $('h-pag').textContent=`${f} de ${rev.paginas}`;$('h-ant').disabled=pag<=1;$('h-sig').disabled=pag>=rev.paginas;
+ $('h-pag').textContent=$('e-pag').textContent=`${f} de ${rev.paginas}`;$('e-ant').disabled=pag<=1;$('e-sig').disabled=pag>=rev.paginas;$('h-ant').disabled=pag<=1;$('h-sig').disabled=pag>=rev.paginas;
  $('h-art').textContent=a?a.title:pag>=rev.paginas?'Fin del número':pag===1?'Portada':'Contenido del número';$('h-aant').disabled=pag<=1;$('h-asig').disabled=pag>=rev.paginas||actual()===rev.arts.length-1;$('h-leer').disabled=!a;
  [...$('h-lista').querySelectorAll('[data-p]')].forEach(b=>a&&+b.dataset.p===a.p?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'))}
-function contar(){if(!rev)return;const v=[izquierda(pag),derecha(pag)].filter(p=>p&&existe(p)),A=rev.arts.filter(x=>v.some(p=>p>=x.p&&p<x.p+x.np));
+function contar(){if(!rev)return;if(casa&&pag===1){Contador.ver([]);return}const v=[izquierda(pag),derecha(pag)].filter(p=>p&&existe(p)),A=rev.arts.filter(x=>v.some(p=>p>=x.p&&p<x.p+x.np));
  Contador.ver(['n'+rev.id,...A.map(x=>'a'+x.id)],[...(v.includes(rev.paginas)?['n'+rev.id]:[]),...A.filter(x=>v.includes(x.p+x.np-1)).map(x=>'a'+x.id)])}
-function asentar(){contar();for(const c of document.querySelectorAll('.hoja:not([hidden]) .cont'))for(let n=+c.style.getPropertyValue('--k');n>1.1&&c.scrollHeight>c.clientHeight+1;)c.style.setProperty('--k',n-=.07);ultimas[rev.id]=pag;try{localStorage.setItem('haal-hojear',JSON.stringify(ultimas))}catch{}
- const h=`#hojear-${rev.id}-p${pag}`;if(location.hash!==h)try{history.replaceState(null,'',h)}catch{}
+function asentar(){contar();for(const c of document.querySelectorAll('.hoja:not([hidden]) .cont'))for(let n=+c.style.getPropertyValue('--k');n>1.1&&c.scrollHeight>c.clientHeight+1;)c.style.setProperty('--k',n-=.07);if(!casa||pag>1)ultimas[rev.id]=pag;try{localStorage.setItem('haal-hojear',JSON.stringify(ultimas))}catch{}
+ const h=`#hojear-${rev.id}-p${pag}`;if(!casa&&location.hash!==h)try{history.replaceState(null,'',h)}catch{}
  for(const p of[pag-2,pag+2,pag+4]){const q=existe(p)&&rev.P[p-1];if(q&&q.k==='pdf')traer(q.a.id)}}
 function mostrar(p){cancelAnimationFrame(cuadro);giro=null;pag=inicioDe(Math.max(1,Math.min(rev.paginas,p)));px=0;py=1e6;pintar();asentar()}
 function soltar(fin){const g=giro,x0=g.x,y0=g.y,t0=performance.now(),dur=quieto.matches?0:200+300*Math.abs(fin-x0);
@@ -86,11 +88,11 @@ function articulo(dir){terminar();const n=actual();let p;if(dir>0)p=rev.arts[n+1
 
 /* ---------- Zoom y gestos ---------- */
 function acercar(nz,x,y){terminar();nz=Math.max(1,Math.min(5,nz));const cx=x-W/2,cy=y-H/2,k=nz/z;px=cx-(cx-px)*k;py=cy-(cy-py)*k;z=nz;if(z===1)px=py=0;pintar()}
-const nivel=()=>Math.max(1.6,Math.min(3,(doble?800:760)/ancho)),alternar=(x,y)=>acercar(z>1.02?1:nivel(),x,y);
+const nivel=()=>Math.max(1.6,Math.min(3,(doble?800:760)/ancho)),alternar=(x,y)=>casa?completa():acercar(z>1.02?1:nivel(),x,y);
 const dedos=new Map(),punto=e=>{const r=mesa.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};let gesto=null,toque=0,espera;
 mesa.addEventListener('pointerdown',e=>{if(e.button||!rev)return;panel(false);mesa.setPointerCapture(e.pointerId);dedos.set(e.pointerId,punto(e));const p=[...dedos.values()];
  if(p.length===1){terminar();pintar();gesto={tipo:'',x:p[0].x,y:p[0].y,px,py,hora:e.timeStamp}}
- else if(p.length===2){giro=null;gesto={tipo:'pinza',d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1,mx:(p[0].x+p[1].x)/2,my:(p[0].y+p[1].y)/2,z};pintar()}});
+ else if(p.length===2&&!casa){giro=null;gesto={tipo:'pinza',d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1,mx:(p[0].x+p[1].x)/2,my:(p[0].y+p[1].y)/2,z};pintar()}});
 mesa.addEventListener('pointermove',e=>{if(!dedos.has(e.pointerId)||!gesto||!rev)return;dedos.set(e.pointerId,punto(e));const p=[...dedos.values()];
  if(gesto.tipo==='pinza'){if(p.length<2)return;const mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2;px+=mx-gesto.mx;py+=my-gesto.my;gesto.mx=mx;gesto.my=my;acercar(gesto.z*Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/gesto.d,mx,my);return}
  const dx=p[0].x-gesto.x,dy=p[0].y-gesto.y;
@@ -104,24 +106,28 @@ const levantar=e=>{if(!dedos.delete(e.pointerId)||!gesto||!rev)return;const g=ge
  if(g.tipo==='hoja'&&giro){const pasa=e.type!=='pointercancel'&&(g.f>.3||(e.timeStamp-g.hora<300&&g.f>.06)),fin=pasa?-g.dir:g.dir;giro.destino=fin<0?giro.b:giro.a;soltar(fin)}
  else if(!g.tipo&&e.type==='pointerup'){if(e.timeStamp-toque<320){toque=0;clearTimeout(espera);alternar(g.x,g.y);return}toque=e.timeStamp;const dir=g.x>W*.75?1:g.x<W*.25?-1:0;if(z<=1.02&&dir)espera=setTimeout(()=>rev&&pasar(dir),330)}};
 mesa.addEventListener('pointerup',levantar);mesa.addEventListener('pointercancel',levantar);
-mesa.addEventListener('wheel',e=>{if(!rev)return;e.preventDefault();const p=punto(e);if(e.ctrlKey||e.metaKey)acercar(z*Math.exp(-e.deltaY/200),p.x,p.y);else if(z>1.02){px-=e.deltaX;py-=e.deltaY;pintar()}},{passive:false});
+mesa.addEventListener('wheel',e=>{if(!rev||casa)return;e.preventDefault();const p=punto(e);if(e.ctrlKey||e.metaKey)acercar(z*Math.exp(-e.deltaY/200),p.x,p.y);else if(z>1.02){px-=e.deltaX;py-=e.deltaY;pintar()}},{passive:false});
 
 /* ---------- Panel: contenido y otros números ---------- */
 function panel(v){$('h-panel').hidden=!v;for(const k of['cont','nums']){$('h-'+k).setAttribute('aria-expanded',v===k)}if(!v)return;$('h-lista').hidden=v!=='cont';$('h-otros').hidden=v!=='nums';$('h-tit').textContent=v==='cont'?'Contenido':'Todos los números';$('h-cuerpo').scrollTop=0}
 const conmutar=k=>()=>panel($('h-'+k).getAttribute('aria-expanded')==='true'?false:k);
-function abrir(i,p){rev=armar(i);datos.clear();$('hojear').hidden=false;document.documentElement.style.overflow='hidden';$('h-num').textContent=`${i.vol}, ${i.num} · ${i.date}`;let s='';
+function abrir(i,p){rev=armar(i);datos.clear();if(!casa){$('hojear').hidden=false;document.documentElement.style.overflow='hidden'}$('h-num').textContent=`${i.vol}, ${i.num} · ${i.date}`;let s='';
  $('h-lista').innerHTML=rev.arts.map(a=>(a.section!==s?`<h3>${esc(s=a.section)}</h3>`:'')+`<button data-p="${a.p}"><span>${esc(a.title)}<i>${esc(a.authors)}</i></span><b>${a.p}</b></button>`).join('');
  $('h-otros').innerHTML=lista.map(x=>`<button data-n="${esc(x.id)}"${x.id===i.id?' aria-current="true"':''}><img src="data/${esc(x.cover)}" alt=""><b>${esc(x.vol)}, ${esc(x.num)}</b><span>${esc(x.date)}</span></button>`).join('');
- panel(false);pag=p||ultimas[i.id]||1;if(!existe(pag))pag=1;medir();asentar();mesa.focus({preventScroll:true})}
-function cerrar(){if(!rev)return;cancelAnimationFrame(cuadro);clearTimeout(espera);giro=null;rev=null;dedos.clear();$('hojear').hidden=true;document.documentElement.style.overflow=''}
-$('h-panel').onclick=e=>{const b=e.target.closest('[data-p],[data-n]');if(!b)return;if(b.dataset.p){panel(false);const p=inicioDe(+b.dataset.p);volar(p,p>pag?1:-1)}else{location.hash='hojear-'+b.dataset.n;panel(false)}};
+ panel(false);pag=p||ultimas[i.id]||1;if(!existe(pag))pag=1;medir();asentar();if(!casa)mesa.focus({preventScroll:true})}
+function enCasa(L){lista=L;const i=L[0],u=ultimas[i.id]||1;cerrar();casa=true;$('e-mesa').append(mesa);$('e-num').textContent=`${i.vol}, ${i.num}, ${i.date}`;$('e-dos').textContent=i.title||'';$('e-ind').dataset.issue=i.id;
+ abrir(i,pagCasa);$('e-seguir').hidden=pag>1||u<2;$('e-seguir').textContent='Seguir en la página '+u;$('e-seguir').onclick=()=>{$('e-seguir').hidden=true;volar(u,1)}}
+function completa(){Hojear.salida='numeros';location.hash=`hojear-${rev.id}-p${pag}`}
+function cerrar(){if(!rev)return;if(rev.id===lista[0].id)pagCasa=pag;if(casa){casa=false;$('hojear').insertBefore(mesa,$('hojear').querySelector('.hp'))}cancelAnimationFrame(cuadro);clearTimeout(espera);giro=null;rev=null;dedos.clear();$('hojear').hidden=true;document.documentElement.style.overflow=''}
+$('h-panel').onclick=e=>{const b=e.target.closest('[data-p],[data-n]');if(!b)return;if(b.dataset.p){panel(false);const p=inicioDe(+b.dataset.p);volar(p,p>pag?1:-1)}else{Hojear.salida='';location.hash='hojear-'+b.dataset.n;panel(false)}};
 $('h-cont').onclick=conmutar('cont');$('h-nums').onclick=conmutar('nums');$('h-cerrar').onclick=()=>panel(false);
 $('h-ant').onclick=()=>pasar(-1);$('h-sig').onclick=()=>pasar(1);$('h-aant').onclick=()=>articulo(-1);$('h-asig').onclick=()=>articulo(1);$('h-zoom').onclick=()=>alternar(W*.1,0);
-$('h-salir').onclick=()=>{location.hash='numero-'+rev.id};$('h-leer').onclick=()=>{const a=rev.arts[actual()];if(a){Hojear.vuelta=`hojear-${rev.id}-p${pag}`;location.hash='art-'+a.id}};
-addEventListener('keydown',e=>{if(!rev||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;if(k==='Escape'){if(!$('h-panel').hidden)panel(false);else if(z>1)acercar(1,0,0);else $('h-salir').click();return}
+$('e-ant').onclick=()=>pasar(-1);$('e-sig').onclick=()=>pasar(1);$('e-full').onclick=completa;
+$('h-salir').onclick=()=>{if(Hojear.salida)Hojear.ir='hoy';location.hash=Hojear.salida||'numero-'+rev.id};$('h-leer').onclick=()=>{const a=rev.arts[actual()];if(a){Hojear.vuelta=`hojear-${rev.id}-p${pag}`;location.hash='art-'+a.id}};
+addEventListener('keydown',e=>{if(!rev||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;if(casa&&(document.activeElement!==mesa||!/^Arrow(Left|Right)$/.test(k)))return;if(k==='Escape'){if(!$('h-panel').hidden)panel(false);else if(z>1)acercar(1,0,0);else $('h-salir').click();return}
  const y={ArrowDown:-80,ArrowUp:80}[k];if(k==='ArrowRight'||k==='PageDown')pasar(1);else if(k==='ArrowLeft'||k==='PageUp')pasar(-1);else if(k==='Home')mostrar(1);else if(k==='End')mostrar(rev.paginas);else if(k==='+')acercar(z*1.25,W/2,H/2);else if(k==='-')acercar(z/1.25,W/2,H/2);else if(y&&z>1){py+=y;pintar()}else return;e.preventDefault()});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(medir,100)});
 Promise.all(['','italic ','700 ','italic 700 '].map(f=>document.fonts.load(f+'20px "Libertinus Serif"'))).then(()=>{document.querySelectorAll('.pg').forEach(c=>c.dataset.p='');if(rev)pintar()}).catch(()=>{});
-return{vuelta:'',cerrar,ver(issues,id,p){lista=issues;const i=issues.find(x=>x.id===id);if(!i)return false;if(rev&&rev.id===id){if(p&&inicioDe(p)!==pag)mostrar(p)}else{cerrar();abrir(i,p)}return true},
+return{vuelta:'',salida:'',ir:'',cerrar,enCasa,ver(issues,id,p){lista=issues;const i=issues.find(x=>x.id===id);if(!i)return false;if(rev&&!casa&&rev.id===id){if(p&&inicioDe(p)!==pag)mostrar(p)}else{cerrar();abrir(i,p)}return true},
  pagina(i,aid){let p=4;for(const a of i.articles){if(a.id===aid)return p;p+=a.np}return 1}}
 })();
