@@ -79,6 +79,7 @@ function mostrar(p){cancelAnimationFrame(cuadro);giro=null;pag=inicioDe(Math.max
 function soltar(fin){const g=giro,x0=g.x,y0=g.y,t0=performance.now(),dur=quieto.matches?0:200+300*Math.abs(fin-x0);
  const paso=ahora=>{if(!rev||giro!==g)return;const u=dur?Math.min(1,Math.max(0,(ahora-t0)/dur)):1,s=u<.5?2*u*u:1-(2-2*u)**2/2;if(u>=1){giro=null;pag=fin<0?g.b:g.a;pintar();asentar();return}
   g.x=x0+(fin-x0)*s;g.y=y0*(1-s)-g.vuelo*Math.sin(Math.PI*s)*(g.base?1:-1);pintar();cuadro=requestAnimationFrame(paso)};cancelAnimationFrame(cuadro);cuadro=requestAnimationFrame(paso)}
+// Corta el giro en curso: si no, al asentarse la hoja repondría la dirección anterior
 function terminar(){if(!giro)return;cancelAnimationFrame(cuadro);pag=giro.destino;giro=null}
 // Gira una hoja hacia la página p (la siguiente, la anterior o el comienzo de otro texto)
 function volar(p,dir){terminar();p=inicioDe(p);if(!existe(p)||p===pag){pintar();return}if(z>1){px=dir>0?1e6:-1e6;py=1e6}
@@ -117,13 +118,14 @@ function abrir(i,p){rev=armar(i);datos.clear();if(!casa){$('hojear').hidden=fals
  panel(false);pag=p||ultimas[i.id]||1;if(!existe(pag))pag=1;medir();asentar();if(!casa)mesa.focus({preventScroll:true})}
 function enCasa(L){lista=L;const i=L[0],u=ultimas[i.id]||1;cerrar();casa=true;$('e-mesa').append(mesa);$('e-num').textContent=`${i.vol}, ${i.num}, ${i.date}`;$('e-dos').textContent=i.title||'';$('e-ind').dataset.issue=i.id;
  abrir(i,pagCasa);$('e-seguir').hidden=pag>1||u<2;$('e-seguir').textContent='Seguir en la página '+u;$('e-seguir').onclick=()=>{$('e-seguir').hidden=true;volar(u,1)}}
-function completa(){Hojear.salida='numeros';location.hash=`hojear-${rev.id}-p${pag}`}
-function cerrar(){if(!rev)return;if(rev.id===lista[0].id)pagCasa=pag;if(casa){casa=false;$('hojear').insertBefore(mesa,$('hojear').querySelector('.hp'))}cancelAnimationFrame(cuadro);clearTimeout(espera);giro=null;rev=null;dedos.clear();$('hojear').hidden=true;document.documentElement.style.overflow=''}
-$('h-panel').onclick=e=>{const b=e.target.closest('[data-p],[data-n]');if(!b)return;if(b.dataset.p){panel(false);const p=inicioDe(+b.dataset.p);volar(p,p>pag?1:-1)}else{Hojear.salida='';location.hash='hojear-'+b.dataset.n;panel(false)}};
+function completa(){terminar();Hojear.salida='';location.hash=`hojear-${rev.id}-p${pag}`}
+function cerrar(){if(!rev)return;if(rev.id===lista[0].id)pagCasa=pag;if(casa){casa=false;$('hojear').insertBefore(mesa,$('hojear').querySelector('.hp'))}else Hojear.ir=rev.id===lista[0].id?'hoy':'num-'+rev.id;// al salir se vuelve a ese número en la portada
+ cancelAnimationFrame(cuadro);clearTimeout(espera);giro=null;rev=null;dedos.clear();$('hojear').hidden=true;document.documentElement.style.overflow=''}
+$('h-panel').onclick=e=>{const b=e.target.closest('[data-p],[data-n]');if(!b)return;terminar();if(b.dataset.p){panel(false);const p=inicioDe(+b.dataset.p);volar(p,p>pag?1:-1)}else{Hojear.salida='';location.hash='hojear-'+b.dataset.n;panel(false)}};
 $('h-cont').onclick=conmutar('cont');$('h-nums').onclick=conmutar('nums');$('h-cerrar').onclick=()=>panel(false);
 $('h-ant').onclick=()=>pasar(-1);$('h-sig').onclick=()=>pasar(1);$('h-aant').onclick=()=>articulo(-1);$('h-asig').onclick=()=>articulo(1);$('h-zoom').onclick=()=>alternar(W*.1,0);
 $('e-ant').onclick=()=>pasar(-1);$('e-sig').onclick=()=>pasar(1);$('e-full').onclick=completa;
-$('h-salir').onclick=()=>{if(Hojear.salida)Hojear.ir='hoy';location.hash=Hojear.salida||'numero-'+rev.id};$('h-leer').onclick=()=>{const a=rev.arts[actual()];if(a){Hojear.vuelta=`hojear-${rev.id}-p${pag}`;location.hash='art-'+a.id}};
+$('h-salir').onclick=()=>{terminar();location.hash=Hojear.salida||'numeros'};$('h-leer').onclick=()=>{terminar();const a=rev.arts[actual()];if(a){Hojear.vuelta=`hojear-${rev.id}-p${pag}`;location.hash='art-'+a.id}};
 addEventListener('keydown',e=>{if(!rev||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;if(casa&&(document.activeElement!==mesa||!/^Arrow(Left|Right)$/.test(k)))return;if(k==='Escape'){if(!$('h-panel').hidden)panel(false);else if(z>1)acercar(1,0,0);else $('h-salir').click();return}
  const y={ArrowDown:-80,ArrowUp:80}[k];if(k==='ArrowRight'||k==='PageDown')pasar(1);else if(k==='ArrowLeft'||k==='PageUp')pasar(-1);else if(k==='Home')mostrar(1);else if(k==='End')mostrar(rev.paginas);else if(k==='+')acercar(z*1.25,W/2,H/2);else if(k==='-')acercar(z/1.25,W/2,H/2);else if(y&&z>1){py+=y;pintar()}else return;e.preventDefault()});
 let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(medir,100)});
