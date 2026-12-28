@@ -1,7 +1,8 @@
 /* Aperturas: cada vez que se abre un número. Lecturas: cuenta números (n20) y artículos (a282) abiertos al menos 10 segundos, una vez al día por equipo.
    Solo envía totales. La pantalla #lecturas los muestra con la clave de la planilla. */
 const Contador=(()=>{
-const url=(window.HAAL||{}).contador,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// Las pruebas en el propio computador no suman al contador de verdad
+const prueba=/^(localhost|127\.0\.0\.1)$/.test(location.hostname),fijada=(window.HAAL||{}).contador,url=prueba&&/script\.google\.com/.test(fijada)?'':fijada,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const leer=k=>{try{return localStorage.getItem('haal-lec-'+k)}catch{return null}},guardar=(k,v)=>{try{v==null?localStorage.removeItem('haal-lec-'+k):localStorage.setItem('haal-lec-'+k,v)}catch{}};
 const dia=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,num=n=>(+n||0).toLocaleString('es-CL');
 const pedir=d=>fetch(url,{method:'POST',body:JSON.stringify(d)}).then(r=>r.json());
